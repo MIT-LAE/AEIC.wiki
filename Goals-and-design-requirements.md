@@ -22,5 +22,23 @@ AEIC then provides:
 1. chorded aircraft missions, 
 1. gridded emissions. 
 
- 
+## Additional feature wishlist
+
+In addition to the above, the new version of AEIC should:
+- be able to take as-flown aircraft trajectories from ADS-B data to estimate what the distribution of emissions were for a historical year given the data. 
+- simplified optimization of trajectories (this is inspired by Marek Travnik's work) to minimize horizontal, vertical, and speed inefficiencies.
+- add any other that come to mind...
+
+
+## Software design 
+- We are writing this version of AEIC in python
+- Code will be developed and maintained on github (this repo)
+- Modular structure:
+   - option to use different aircraft performance models (directly from aircraft design code like TASOPT, BADA, PIANO etc)
+   - options for different weather models
+   - input schedule or as-flown ADS-B data
+   - easy options to choose output aggregation, some very minimal re-gridding utilities leveraging other packages
+- parallelized (each mission is completely independent of others)
+- efficient storage of performance data, weather, missions etc.
+- .....
 
