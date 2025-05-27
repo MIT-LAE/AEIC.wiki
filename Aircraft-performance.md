@@ -1,0 +1,5 @@
+-  [ ] First recreating the AEIC `fly_mission` 
+    - [ ] Climb at equal altitude steps 
+    - [ ] Estimates fuel mass very trivially assuming a constant cruise fuel burn rate.
+- [ ] A more proper fly-mission that actually calculates the mission fuel burn
+- [ ] Improved climb characterization
