@@ -27,6 +27,7 @@ AEIC then provides:
 In addition to the above, the new version of AEIC should:
 - be able to take as-flown aircraft trajectories from ADS-B data to estimate what the distribution of emissions were for a historical year given the data. 
 - simplified optimization of trajectories (this is inspired by Marek Travnik's work) to minimize horizontal, vertical, and speed inefficiencies.
+- an interesting use case is to be able to assign the global flight activity to different categories (e.g., North American flights/ North Atlantic traffic) and be able to only run a subset of these categories or slice outputs by these groups.
 - add any other that come to mind...
 
 
