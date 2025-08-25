@@ -130,7 +130,7 @@ First an example without filtering:
 ```sql
 SELECT s.departure_timestamp, s.arrival_timestamp,
        f.id as flight_id, f.carrier, f.flight_number,
-       oa.iata_code AS origin, ad.iata_code AS destination,
+       ao.iata_code AS origin, ad.iata_code AS destination,
        f.aircraft_type, f.engine_type, f.distance, f.seat_capacity
   FROM schedules s
   JOIN flights f ON f.id = s.flight_id
@@ -142,9 +142,9 @@ SELECT s.departure_timestamp, s.arrival_timestamp,
 And with filtering, using the same sort of approach:
 
 ```sql
-SELECT s.departure_timestampstamp, s.arrival_timestampstamp,
+SELECT s.departure_timestamp, s.arrival_timestamp,
        f.id as flight_id, f.carrier, f.flight_number,
-       oa.iata_code AS origin, ad.iata_code AS destination,
+       ao.iata_code AS origin, ad.iata_code AS destination,
        f.aircraft_type, f.engine_type, f.distance, f.seat_capacity
   FROM schedules s
   JOIN flights f ON f.id = s.flight_id
@@ -165,14 +165,17 @@ Here's an alternative way to do the filtering, which has more in common with Cas
 WITH
   ids AS (
     SELECT s.id
-      FROM schedules s JOIN flights f ON s.flight_id = f.id
+      FROM schedules s
+      JOIN flights f ON s.flight_id = f.id
+      JOIN airports ao ON f.origin = ao.id
+      JOIN airports ad ON f.destination = ad.id
      WHERE f.distance > 1000 AND f.distance <= 5000
        AND f.seat_capacity >= 200
        AND (ao.country IN ('US') OR ad.country IN ('US'))
        AND f.aircraft_type IN ('777', '787', 'A350'))
 SELECT s.departure_timestamp, s.arrival_timestamp,
        f.id as flight_id, f.carrier, f.flight_number,
-       oa.iata_code AS origin, ad.iata_code AS destination,
+       ao.iata_code AS origin, ad.iata_code AS destination,
        f.aircraft_type, f.engine_type, f.distance, f.seat_capacity
   FROM schedules s
   JOIN flights f ON f.id = s.flight_id
@@ -192,7 +195,10 @@ Here we select a random 5% sample of the filtered results:
 WITH
   all_ids AS (
     SELECT s.id
-      FROM schedules s JOIN flights f ON s.flight_id = f.id
+      FROM schedules s
+      JOIN flights f ON s.flight_id = f.id
+      JOIN airports ao ON f.origin = ao.id
+      JOIN airports ad ON f.destination = ad.id
      WHERE f.distance > 1000 AND f.distance <= 5000
        AND f.seat_capacity >= 200
        AND (ao.country IN ('US') OR ad.country IN ('US'))
@@ -203,7 +209,7 @@ WITH
   )
 SELECT s.departure_timestamp, s.arrival_timestamp,
        f.id as flight_id, f.carrier, f.flight_number,
-       oa.iata_code AS origin, ad.iata_code AS destination,
+       ao.iata_code AS origin, ad.iata_code AS destination,
        f.aircraft_type, f.engine_type, f.distance, f.seat_capacity
   FROM schedules s
   JOIN flights f ON f.id = s.flight_id
@@ -221,20 +227,25 @@ SELECT s.departure_timestamp, s.arrival_timestamp,
 
 ```sql
 WITH
-  ids AS (
-    SELECT s.id AS id,
-           min(f.origin, f.destination) AS apt1,
-           max(f.origin, f.destination) AS apt2
-      FROM schedules s JOIN flights f ON s.flight_id = f.id
-     WHERE f.distance > 1000 AND f.distance <= 5000)
-SELECT a1.iata_code, a2.iata_code, COUNT(id) AS nflights
-  FROM ids
-  JOIN airports a1 ON apt1 = a1.id
-  JOIN airports a2 ON apt2 = a2.id
- GROUP BY apt1, apt2
- ORDER BY nflights DESC;
+  counts AS (
+    SELECT COUNT(s.id) AS nflights,
+           MIN(f.origin, f.destination) AS apt1,
+           MAX(f.origin, f.destination) AS apt2
+      FROM schedules s
+      JOIN flights f ON s.flight_id = f.id
+     WHERE f.distance > 1000 AND f.distance <= 5000
+     GROUP BY apt1, apt2)
+SELECT a1.iata_code AS airport1,
+       a2.iata_code AS airport2,
+       c.nflights AS nflights
+  FROM counts c
+  JOIN airports a1 ON c.apt1 = a1.id
+  JOIN airports a2 ON c.apt2 = a2.id
+ ORDER BY c.nflights DESC
+ LIMIT 50;
 ```
 
+This query is pretty slow (about 30 seconds on my laptop for the 2019 OAG data), but it's hard to see how to make it go faster without slowing other things down.
 
 ## Case 4: Capturing schedule seasonality ​
 
@@ -248,11 +259,14 @@ This is the same as Case 1, but we only select every 8th day with an additional 
 WITH
   ids AS (
     SELECT s.id
-      FROM schedules s JOIN flights f ON s.flight_id = f.id
+      FROM schedules s
+      JOIN flights f ON s.flight_id = f.id
+      JOIN airports ao ON f.origin = ao.id
+      JOIN airports ad ON f.destination = ad.id
      WHERE f.distance > 1000 AND f.distance <= 5000)
 SELECT s.departure_timestamp, s.arrival_timestamp,
        f.id as flight_id, f.carrier, f.flight_number,
-       oa.iata_code AS origin, ad.iata_code AS destination,
+       ao.iata_code AS origin, ad.iata_code AS destination,
        f.aircraft_type, f.engine_type, f.distance, f.seat_capacity
   FROM schedules s
   JOIN flights f ON f.id = s.flight_id
