@@ -25,7 +25,7 @@ CREATE TABLE flights (
   destination INTEGER NOT NULL REFERENCES airports(id),
 
   -- Monday = 1, Sunday = 7: mask = sum_{d \in days} 1 << (d - 1)
-  day_of_week_mask INT NOT NULL,
+  day_of_week_mask INTEGER NOT NULL,
 
   -- Integer minutes from midnight. Long flights that depart on one day and
   -- arrive the next have arrival_time < departure_time.
@@ -42,14 +42,18 @@ CREATE TABLE flights (
   -- have it pre-computed here.)
   distance REAL NOT NULL,
 
-  seat_capacity INT NOT NULL,
+  seat_capacity INTEGER NOT NULL,
 
   -- Dates as YYYY-MM-DD.
   effective_from TEXT NOT NULL,
   effective_to TEXT NOT NULL,
 
   -- Calculated from schedules as the table is being populated.
-  number_of_flights INT NOT NULL
+  number_of_flights INTEGER NOT NULL,
+
+  -- Concatenation of origin and destination IATA codes, ordered
+  -- alphabetically for use in most frequent flight calculations.
+  od_pair TEXT NOT NULL
 );
 
 CREATE INDEX flights_carrier_idx ON flights(carrier);
@@ -58,6 +62,7 @@ CREATE INDEX flights_destination_idx ON flights(destination);
 CREATE INDEX flight_distance_idx ON flights(distance);
 CREATE INDEX flight_seat_capacity_idx ON flights(seat_capacity);
 CREATE INDEX flights_aircraft_type_idx ON flights(aircraft_type);
+CREATE INDEX flights_od_pair_idx ON flights(od_pair);
 ```
 
 The schedules table includes one row for each actual flight represented by the entries in the OAG data.
@@ -78,6 +83,7 @@ CREATE TABLE schedules (
 );
 
 CREATE INDEX schedules_time_idx ON schedules(departure_timestamp);
+CREATE INDEX schedules_flight_id_idx ON schedules(flight_id);
 ```
 
 Some supplementary data is needed, so we have a table for airports and countries, both populated from files downloaded from https://ourairports.com/data/
@@ -228,24 +234,18 @@ SELECT s.departure_timestamp, s.arrival_timestamp,
 ```sql
 WITH
   counts AS (
-    SELECT COUNT(s.id) AS nflights,
-           MIN(f.origin, f.destination) AS apt1,
-           MAX(f.origin, f.destination) AS apt2
+    SELECT COUNT(s.id) AS nflights, f.od_pair AS od_pair
       FROM schedules s
-      JOIN flights f ON s.flight_id = f.id
-     WHERE f.distance > 1000 AND f.distance <= 5000
-     GROUP BY apt1, apt2)
-SELECT a1.iata_code AS airport1,
-       a2.iata_code AS airport2,
-       c.nflights AS nflights
-  FROM counts c
-  JOIN airports a1 ON c.apt1 = a1.id
-  JOIN airports a2 ON c.apt2 = a2.id
- ORDER BY c.nflights DESC
+          JOIN flights f ON s.flight_id = f.id
+    WHERE f.distance > 1000 AND f.distance <= 5000
+    GROUP BY od_pair)
+ SELECT substring(od_pair, 1, 3) AS airport1,
+        substring(od_pair, 4) AS airport2,
+        nflights
+  FROM counts
+ ORDER BY nflights DESC
  LIMIT 50;
 ```
-
-This query is pretty slow (about 30 seconds on my laptop for the 2019 OAG data), but it's hard to see how to make it go faster without slowing other things down.
 
 ## Case 4: Capturing schedule seasonality ​
 
